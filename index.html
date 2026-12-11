@@ -64,6 +64,11 @@ body{height:100dvh;display:flex;flex-direction:column;overflow:hidden;
 #conf-badge.high{color:#6eff6e}
 #conf-badge.medium{color:#ffdd57}
 #conf-badge.low{color:#ff9999}
+.cand-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:72px;
+  border:none;background:rgba(0,0,0,.45);color:#fff;font-size:34px;line-height:1;
+  z-index:2;touch-action:manipulation;padding:0}
+#cand-prev{left:0;border-radius:0 8px 8px 0}
+#cand-next{right:0;border-radius:8px 0 0 8px}
 </style>
 </head><body>
 <div id="hdr">
@@ -75,7 +80,7 @@ body{height:100dvh;display:flex;flex-direction:column;overflow:hidden;
 </div>
 <div id="nav-menu">
   <a href="#top" class="current" id="menu-here">Consolidated boards</a>
-  <div class="menu-note">Choices stay on this phone. Nothing is written to Shopify. Swipe right to match, left for no match.</div>
+  <div class="menu-note">Choices stay on this phone. Nothing is written to Shopify. No Match moves to the next pin. Arrows on the right listing show the other candidates.</div>
 </div>
 <div id="prog-wrap"><div id="prog-fill"></div></div>
 <div id="warn"></div>
@@ -87,6 +92,8 @@ body{height:100dvh;display:flex;flex-direction:column;overflow:hidden;
   </div>
   <div id="thumb-wrap">
     <img id="thumb-img" alt="Candidate">
+    <button id="cand-prev" class="cand-nav" type="button" aria-label="Previous listing">&#8249;</button>
+    <button id="cand-next" class="cand-nav" type="button" aria-label="Next listing">&#8250;</button>
     <div id="thumb-label">Board</div>
     <div id="price-badge"></div>
     <div id="conf-badge"></div>
@@ -144,6 +151,11 @@ function show() {
   const badge = document.getElementById("conf-badge");
   const price = document.getElementById("price-badge");
   const label = document.getElementById("thumb-label");
+  const prevBtn = document.getElementById("cand-prev");
+  const nextBtn = document.getElementById("cand-next");
+  const multi = cands.length > 1;
+  prevBtn.style.display = multi ? "block" : "none";
+  nextBtn.style.display = multi ? "block" : "none";
   if (!c) {
     document.getElementById("thumb-img").removeAttribute("src");
     label.textContent = "No candidate";
@@ -157,15 +169,16 @@ function show() {
   const picks = loadPicks();
   const chosen = picks[p.pin_key] === c.crop_stem;
   price.textContent = (chosen ? "\u2713 " : "") + (c.price != null ? "$" + Math.round(c.price) : "");
+  const pos = (cIdx + 1) + " / " + cands.length;
   if ((c.lookalikes || []).length) {
     badge.className = "low";
-    badge.textContent = "Lookalike";
+    badge.textContent = "Lookalike " + pos;
   } else if (c.why && c.why !== "clip") {
     badge.className = "medium";
     badge.textContent = "Rank " + c.rank;
   } else {
     badge.className = "high";
-    badge.textContent = "Slot " + (c.rank - 1);
+    badge.textContent = pos;
   }
 }
 function nextCrop() { i += 1; cIdx = 0; show(); }
@@ -180,14 +193,25 @@ function match() {
 }
 function noMatch() {
   if (i >= pins.length) return;
-  const p = pins[i];
-  const cands = p.candidates || [];
   history.push({i: i, cIdx: cIdx});
-  if (cIdx + 1 < cands.length) { cIdx += 1; show(); }
-  else nextCrop();
+  nextCrop();
+}
+function stepCandidate(dir) {
+  if (i >= pins.length) return;
+  const cands = pins[i].candidates || [];
+  if (cands.length < 2) return;
+  cIdx = (cIdx + dir + cands.length) % cands.length;
+  show();
 }
 document.getElementById("btn-match").onclick = match;
 document.getElementById("btn-nomatch").onclick = noMatch;
+document.getElementById("cand-next").onclick = () => stepCandidate(1);
+document.getElementById("cand-prev").onclick = () => stepCandidate(-1);
+["cand-next", "cand-prev"].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener("touchstart", e => e.stopPropagation(), {passive:true});
+  el.addEventListener("touchend", e => e.stopPropagation(), {passive:true});
+});
 document.getElementById("btn-notpin").onclick = () => {
   if (i >= pins.length) return;
   history.push({i: i, cIdx: cIdx});
